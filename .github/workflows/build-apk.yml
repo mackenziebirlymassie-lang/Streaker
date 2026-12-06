@@ -22,10 +22,21 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Cache Android debug keystore
-        run: mkdir -p ~/.android
+      - name: Restore signing keystore from secret
+        id: keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "from_secret=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "from_secret=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Restore or cache debug.keystore
+        if: steps.keystore.outputs.from_secret != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore

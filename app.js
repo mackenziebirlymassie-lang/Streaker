@@ -62,16 +62,80 @@
     };
   }
 
+  function isPlainObject(v) {
+    return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+  }
+
   function isValidState(candidate) {
     return (
-      candidate &&
-      typeof candidate === "object" &&
-      candidate.settings &&
-      typeof candidate.settings === "object" &&
+      isPlainObject(candidate) &&
+      isPlainObject(candidate.settings) &&
       Array.isArray(candidate.habits) &&
-      candidate.logs &&
-      typeof candidate.logs === "object"
+      isPlainObject(candidate.logs)
     );
+  }
+
+  function normalizeState(candidate) {
+    const s = candidate.settings;
+    const goalNum = Number(s.dailyMinuteGoal);
+    const rawRest = Array.isArray(s.restDays) ? s.restDays : [0];
+    const restDays = [];
+    rawRest.forEach((d) => {
+      const n = Number(d);
+      if (Number.isInteger(n) && n >= 0 && n <= 6 && restDays.indexOf(n) === -1) {
+        restDays.push(n);
+      }
+    });
+
+    const seenIds = Object.create(null);
+    const habits = [];
+    candidate.habits.forEach((h) => {
+      if (!isPlainObject(h)) return;
+      const id = typeof h.id === "string" ? h.id.trim() : "";
+      const name = typeof h.name === "string" ? h.name.trim() : "";
+      if (!id || !name || seenIds[id]) return;
+      seenIds[id] = true;
+      const targetNum = Number(h.targetMinutes);
+      habits.push({
+        id,
+        name,
+        targetMinutes: Number.isFinite(targetNum) && targetNum >= 0 ? targetNum : 0,
+        archived: Boolean(h.archived)
+      });
+    });
+
+    const logs = {};
+    Object.keys(candidate.logs).forEach((iso) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      const rawLog = candidate.logs[iso];
+      if (!isPlainObject(rawLog)) return;
+      const minutesByHabit = {};
+      if (isPlainObject(rawLog.minutesByHabit)) {
+        Object.keys(rawLog.minutesByHabit).forEach((hid) => {
+          const m = Number(rawLog.minutesByHabit[hid]);
+          if (Number.isFinite(m) && m >= 0) minutesByHabit[hid] = m;
+        });
+      }
+      const completedHabitIds = Array.isArray(rawLog.completedHabitIds)
+        ? rawLog.completedHabitIds.filter((id) => typeof id === "string" && id.trim().length > 0)
+        : [];
+      logs[iso] = {
+        minutesByHabit,
+        completedHabitIds,
+        note: typeof rawLog.note === "string" ? rawLog.note : ""
+      };
+    });
+
+    return {
+      settings: {
+        theme: typeof s.theme === "string" && s.theme ? s.theme : "warm-daylight",
+        weekStart: s.weekStart === "Sunday" ? "Sunday" : "Monday",
+        dailyMinuteGoal: Number.isFinite(goalNum) && goalNum > 0 ? goalNum : 120,
+        restDays
+      },
+      habits,
+      logs
+    };
   }
 
   function loadState() {
@@ -79,7 +143,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
-      return isValidState(parsed) ? parsed : createDefaultState();
+      return isValidState(parsed) ? normalizeState(parsed) : createDefaultState();
     } catch (err) {
       return createDefaultState();
     }
@@ -301,10 +365,15 @@
   }
 
   function ensureDayLog(iso) {
-    if (!state.logs[iso]) {
+    const existing = state.logs[iso];
+    if (!isPlainObject(existing)) {
       state.logs[iso] = { minutesByHabit: {}, completedHabitIds: [], note: "" };
+      return state.logs[iso];
     }
-    return state.logs[iso];
+    if (!isPlainObject(existing.minutesByHabit)) existing.minutesByHabit = {};
+    if (!Array.isArray(existing.completedHabitIds)) existing.completedHabitIds = [];
+    if (typeof existing.note !== "string") existing.note = "";
+    return existing;
   }
 
   function renderLogger() {
@@ -320,6 +389,7 @@
       const mins = (log.minutesByHabit && log.minutesByHabit[habit.id]) || 0;
       const isDone = Array.isArray(log.completedHabitIds) && log.completedHabitIds.includes(habit.id);
 
+      const safeId = escapeHtml(habit.id);
       const item = document.createElement("div");
       item.className = `habit-item${isDone ? " is-done" : ""}`;
       item.innerHTML = `
@@ -328,15 +398,15 @@
             <span class="habit-name">${escapeHtml(habit.name)}</span>
             <span class="habit-meta mono">${mins}m logged${habit.targetMinutes ? ` / ${habit.targetMinutes}m target` : ""}</span>
           </div>
-          <button class="habit-toggle-btn" type="button" data-action="toggle" data-id="${habit.id}">
+          <button class="habit-toggle-btn" type="button" data-action="toggle" data-id="${safeId}">
             ${isDone ? "Completed" : "Mark Done"}
           </button>
         </div>
         <div class="habit-actions">
-          <button class="time-chip" type="button" data-action="add-min" data-id="${habit.id}" data-min="15">+15m</button>
-          <button class="time-chip" type="button" data-action="add-min" data-id="${habit.id}" data-min="30">+30m</button>
-          <button class="time-chip" type="button" data-action="add-min" data-id="${habit.id}" data-min="60">+60m</button>
-          <form class="custom-min-form" data-id="${habit.id}">
+          <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="15">+15m</button>
+          <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="30">+30m</button>
+          <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="60">+60m</button>
+          <form class="custom-min-form" data-id="${safeId}">
             <input class="custom-min-input" type="number" min="1" max="600" placeholder="min" aria-label="Custom minutes for ${escapeHtml(habit.name)}">
             <button class="time-chip" type="submit">Add</button>
           </form>
@@ -375,7 +445,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   // Event Listeners
@@ -402,7 +473,8 @@
   });
 
   document.getElementById("restDayToggleBtn").addEventListener("click", () => {
-    const hasSunday = state.settings.restDays.includes(0);
+    const restDays = Array.isArray(state.settings.restDays) ? state.settings.restDays : [];
+    const hasSunday = restDays.indexOf(0) !== -1;
     state.settings.restDays = hasSunday ? [] : [0];
     saveState();
     renderAll();
@@ -550,7 +622,7 @@
           alert("Invalid Streaker backup JSON structure. Import aborted.");
           return;
         }
-        state = parsed;
+        state = normalizeState(parsed);
         saveState();
         renderAll();
       } catch (err) {

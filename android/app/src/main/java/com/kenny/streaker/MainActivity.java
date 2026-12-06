@@ -33,6 +33,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -44,6 +45,7 @@ public class MainActivity extends Activity {
     private String pendingFileContent = null;
     private ValueCallback<Uri[]> filePathCallback = null;
     private volatile boolean isUpdating = false;
+    private volatile String trustedApkUrl = null;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -130,6 +132,20 @@ public class MainActivity extends Activity {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             decorView.setSystemUiVisibility(flags);
+        }
+    }
+
+    private boolean isAllowedDownloadHost(String urlStr) {
+        if (urlStr == null || urlStr.trim().isEmpty()) return false;
+        try {
+            URL u = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
+            return "github.com".equals(host)
+                || "objects.githubusercontent.com".equals(host)
+                || "release-assets.githubusercontent.com".equals(host);
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -252,10 +268,12 @@ public class MainActivity extends Activity {
                         out.put("silent", silent);
                         out.put("current", localVer);
                         out.put("latest", tag.replaceFirst("^v", ""));
-                        if (!apkUrl.isEmpty() && compareVersions(tag, localVer) > 0) {
+                        if (!apkUrl.isEmpty() && isAllowedDownloadHost(apkUrl) && compareVersions(tag, localVer) > 0) {
+                            trustedApkUrl = apkUrl;
                             out.put("state", "available");
                             out.put("url", apkUrl);
                         } else {
+                            trustedApkUrl = null;
                             out.put("state", "uptodate");
                         }
                         emitUpdateEvent(out);
@@ -278,7 +296,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void downloadAndInstall(final String apkUrl) {
-            if (isUpdating || apkUrl == null || !apkUrl.startsWith("https://")) return;
+            if (isUpdating) return;
+            if (apkUrl == null || trustedApkUrl == null || !trustedApkUrl.equals(apkUrl) || !isAllowedDownloadHost(apkUrl)) {
+                try {
+                    JSONObject err = new JSONObject();
+                    err.put("state", "error");
+                    err.put("message", "Untrusted update URL");
+                    emitUpdateEvent(err);
+                } catch (Exception ignored) {}
+                return;
+            }
             isUpdating = true;
             new Thread(new Runnable() {
                 @Override
@@ -298,7 +325,7 @@ public class MainActivity extends Activity {
                             code = conn.getResponseCode();
                             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                                 String next = conn.getHeaderField("Location");
-                                if (next == null || !next.startsWith("https://")) {
+                                if (!isAllowedDownloadHost(next)) {
                                     throw new Exception("Invalid redirect");
                                 }
                                 currentUrl = next;
