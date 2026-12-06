@@ -3,10 +3,14 @@
   const LEVEL_COLORS = ["#efece4", "#fbe9a6", "#fad355", "#e59f24", "#242423"];
   const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
   function toLocalISODate(date) {
     const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
+    const m = pad2(date.getMonth() + 1);
+    const d = pad2(date.getDate());
     return `${y}-${m}-${d}`;
   }
 
@@ -76,7 +80,7 @@
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       return isValidState(parsed) ? parsed : createDefaultState();
-    } catch {
+    } catch (err) {
       return createDefaultState();
     }
   }
@@ -116,7 +120,8 @@
       };
     }
 
-    const totalMinutes = Object.values(log.minutesByHabit || {}).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const minutesMap = log.minutesByHabit || {};
+    const totalMinutes = Object.keys(minutesMap).reduce((sum, key) => sum + (Number(minutesMap[key]) || 0), 0);
     const completedCount = Array.isArray(log.completedHabitIds) ? log.completedHabitIds.length : 0;
     const goal = Math.max(1, Number(state.settings.dailyMinuteGoal) || 120);
     const habitCount = Math.max(1, activeHabits.length);
@@ -472,6 +477,10 @@
     tooltip.hidden = true;
   });
 
+  svgEl.addEventListener("touchstart", () => {
+    tooltip.hidden = true;
+  }, { passive: true });
+
   svgEl.addEventListener("click", (e) => {
     const cell = e.target.closest(".heatmap-cell");
     if (!cell) return;
@@ -479,15 +488,38 @@
     renderAll();
   });
 
+  function downloadTextFile(filename, mimeType, content) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === "function") {
+      window.AndroidBridge.saveFile(filename, mimeType, content);
+      return;
+    }
+    try {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      const a = document.createElement("a");
+      a.href = `data:${mimeType};charset=utf-8,${encodeURIComponent(content)}`;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  }
+
   // Exports & Imports
   document.getElementById("exportJsonBtn").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `streaker_backup_${toLocalISODate(new Date())}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `streaker_backup_${toLocalISODate(new Date())}.json`,
+      "application/json",
+      JSON.stringify(state, null, 2)
+    );
   });
 
   document.getElementById("exportCsvBtn").addEventListener("click", () => {
@@ -500,13 +532,11 @@
         rows.push([iso, m.totalMinutes, m.completedCount, m.level, safeNote]);
       });
     const csv = rows.map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `streaker_export_${toLocalISODate(new Date())}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `streaker_export_${toLocalISODate(new Date())}.csv`,
+      "text/csv;charset=utf-8;",
+      csv
+    );
   });
 
   document.getElementById("importJsonInput").addEventListener("change", (e) => {
@@ -523,7 +553,7 @@
         state = parsed;
         saveState();
         renderAll();
-      } catch {
+      } catch (err) {
         alert("Could not parse JSON file. Import aborted.");
       }
     };
@@ -533,4 +563,8 @@
 
   // Initial Render
   renderAll();
+  const heatmapScroll = document.querySelector(".heatmap-scroll");
+  if (heatmapScroll) {
+    heatmapScroll.scrollLeft = heatmapScroll.scrollWidth;
+  }
 })();

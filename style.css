@@ -94,8 +94,9 @@ body {
   border-radius: 50%;
   background: var(--surface-white);
   border: 1px solid var(--border-subtle);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--ink-primary);
   box-shadow: var(--shadow-card);
 }
@@ -122,8 +123,10 @@ body {
 }
 
 .pill-btn,
-.pill-select {
+.pill-select,
+label.pill-btn {
   appearance: none;
+  -webkit-appearance: none;
   border: 1px solid var(--border-subtle);
   background: var(--surface-white);
   color: var(--ink-primary);
@@ -136,6 +139,9 @@ body {
   align-items: center;
   gap: 7px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-transition: -webkit-transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
   transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
   box-shadow: 0 2px 8px rgba(31, 31, 30, 0.04);
 }
@@ -150,6 +156,7 @@ body {
 .pill-btn:hover,
 .pill-select:hover {
   border-color: var(--border-strong);
+  -webkit-transform: translateY(-1px);
   transform: translateY(-1px);
 }
 
@@ -178,6 +185,7 @@ body {
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-gap: 14px;
   gap: 14px;
 }
 
@@ -338,6 +346,9 @@ body {
 
 .heatmap-cell {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-transition: opacity 0.12s ease, stroke 0.12s ease;
   transition: opacity 0.12s ease, stroke 0.12s ease;
 }
 
@@ -361,6 +372,7 @@ body {
 .workspace-grid {
   display: grid;
   grid-template-columns: 1.45fr 1fr;
+  grid-gap: 20px;
   gap: 20px;
   align-items: start;
 }
@@ -380,6 +392,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  -webkit-transition: background-color 0.15s ease, border-color 0.15s ease;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -424,6 +437,8 @@ body {
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -451,6 +466,8 @@ body {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .time-chip:hover {
@@ -497,6 +514,7 @@ body {
 .inspector-stats {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
+  grid-gap: 10px;
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -617,7 +635,107 @@ body {
 }
 
 @media (max-width: 560px) {
+  .app-shell {
+    padding: 16px 14px 36px;
+  }
   .kpi-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi-card {
+    padding: 14px;
+  }
+  .kpi-value {
+    font-size: 1.6rem;
+  }
+}
+
+/* Flexbox gap fallback for Chromium 51-83 WebViews */
+@supports not (inset: 0) {
+  .app-shell,
+  .topbar,
+  .topbar-left,
+  .topbar-controls,
+  .pill-btn,
+  .kpi-card,
+  .kpi-meta,
+  .kpi-value-row,
+  .card-header,
+  .heatmap-legend,
+  .habit-list,
+  .habit-item,
+  .habit-top,
+  .habit-info,
+  .habit-toggle-btn,
+  .habit-actions,
+  .custom-min-form,
+  .inspector-stat,
+  .rest-day-row,
+  .notes-block,
+  .notes-footer {
+    gap: 0 !important;
+  }
+
+  .app-shell > * + *,
+  .kpi-card > * + *,
+  .habit-list > * + *,
+  .habit-item > * + * {
+    margin-top: 12px;
+  }
+
+  .app-shell > * + * {
+    margin-top: 20px;
+  }
+
+  .kpi-card > * + * {
+    margin-top: 10px;
+  }
+
+  .habit-info > * + * {
+    margin-top: 2px;
+  }
+
+  .inspector-stat > * + * {
+    margin-top: 4px;
+  }
+
+  .notes-block > * + * {
+    margin-top: 8px;
+  }
+
+  .topbar-left > * + *,
+  .habit-top > * + *,
+  .rest-day-row > * + *,
+  .notes-footer > * + * {
+    margin-left: 12px;
+  }
+
+  .topbar > * + * {
+    margin-top: 8px;
+    margin-left: 8px;
+  }
+
+  .topbar-controls > * + *,
+  .habit-actions > * + * {
+    margin-left: 6px;
+    margin-bottom: 6px;
+  }
+
+  .pill-btn > * + *,
+  .kpi-meta > * + *,
+  .kpi-value-row > * + *,
+  .habit-toggle-btn > * + * {
+    margin-left: 6px;
+  }
+
+  .card-header > * + * {
+    margin-left: 12px;
+  }
+
+  .heatmap-legend > * + * {
+    margin-left: 5px;
+  }
+
+  .custom-min-form > * + * {
+    margin-left: 4px;
   }
 }
