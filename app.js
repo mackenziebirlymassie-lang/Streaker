@@ -14,11 +14,6 @@
     return `${y}-${m}-${d}`;
   }
 
-  function parseLocalISODate(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  }
-
   function addDays(date, delta) {
     const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + delta);
     return next;
@@ -157,7 +152,11 @@
   let lastInspectorDate = null;
 
   function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.error("Failed to save Streaker state:", err);
+    }
   }
 
   function getActiveHabits() {
@@ -188,7 +187,20 @@
 
     const minutesMap = log.minutesByHabit || {};
     const totalMinutes = Object.keys(minutesMap).reduce((sum, key) => sum + (Number(minutesMap[key]) || 0), 0);
-    const completedCount = Array.isArray(log.completedHabitIds) ? log.completedHabitIds.length : 0;
+    const activeMap = Object.create(null);
+    activeHabits.forEach((h) => {
+      activeMap[h.id] = true;
+    });
+    const seenDone = Object.create(null);
+    let completedCount = 0;
+    if (Array.isArray(log.completedHabitIds)) {
+      log.completedHabitIds.forEach((id) => {
+        if (activeMap[id] && !seenDone[id]) {
+          seenDone[id] = true;
+          completedCount++;
+        }
+      });
+    }
     const goal = Math.max(1, Number(state.settings.dailyMinuteGoal) || 120);
     const habitCount = Math.max(1, activeHabits.length);
     const ratio = Math.max(totalMinutes / goal, completedCount / habitCount);
@@ -261,7 +273,7 @@
 
     return {
       currentStreak,
-      longestStreak: Math.max(longestStreak, currentStreak),
+      longestStreak: activeTimeframe === "rolling" ? Math.max(longestStreak, currentStreak) : longestStreak,
       totalHours: (totalMinutes / 60).toFixed(1),
       activeDays
     };
@@ -622,8 +634,12 @@
 
   svgEl.addEventListener("mousemove", (e) => {
     if (tooltip.hidden) return;
-    tooltip.style.left = `${e.clientX + 12}px`;
-    tooltip.style.top = `${e.clientY + 12}px`;
+    const w = tooltip.offsetWidth || 180;
+    const h = tooltip.offsetHeight || 48;
+    const left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - w - 8));
+    const top = Math.max(8, Math.min(e.clientY + 12, window.innerHeight - h - 8));
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
   });
 
   svgEl.addEventListener("mouseleave", () => {
@@ -637,6 +653,16 @@
   svgEl.addEventListener("click", (e) => {
     const cell = e.target.closest(".heatmap-cell");
     if (!cell) return;
+    flushPendingNote();
+    selectedDate = cell.dataset.date;
+    renderAll();
+  });
+
+  svgEl.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const cell = e.target.closest(".heatmap-cell");
+    if (!cell) return;
+    e.preventDefault();
     flushPendingNote();
     selectedDate = cell.dataset.date;
     renderAll();
@@ -682,7 +708,9 @@
       .sort()
       .forEach((iso) => {
         const m = getDayMetrics(iso, "all");
-        const safeNote = `"${(m.note || "").replace(/"/g, '""')}"`;
+        let rawNote = m.note || "";
+        if (/^[=+\-@\t\r]/.test(rawNote)) rawNote = "'" + rawNote;
+        const safeNote = `"${rawNote.replace(/"/g, '""')}"`;
         rows.push([iso, m.totalMinutes, m.completedCount, m.level, safeNote]);
       });
     const csv = rows.map((r) => r.join(",")).join("\n");
@@ -692,6 +720,16 @@
       csv
     );
   });
+
+  const importLabel = document.querySelector('label[for="importJsonInput"]');
+  if (importLabel) {
+    importLabel.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        document.getElementById("importJsonInput").click();
+      }
+    });
+  }
 
   document.getElementById("importJsonInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
