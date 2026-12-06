@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "streaker_v1_state";
+  const MAX_ACTIVE_HABITS = 10;
   const LEVEL_COLORS = ["#1b1f25", "#1e3e52", "#2e6f95", "#78cbeb", "#d4f1ff"];
   const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -393,15 +394,56 @@
 
   function renderHabitFilter() {
     const select = document.getElementById("habitFilter");
+    const active = getActiveHabits();
+    if (activeHabitFilter !== "all" && !active.some((h) => h.id === activeHabitFilter)) {
+      activeHabitFilter = "all";
+    }
     const prev = activeHabitFilter;
     select.innerHTML = `<option value="all">All Activity</option>`;
-    getActiveHabits().forEach((h) => {
+    active.forEach((h) => {
       const opt = document.createElement("option");
       opt.value = h.id;
       opt.textContent = h.name;
       select.appendChild(opt);
     });
     select.value = prev;
+  }
+
+  function generateHabitId() {
+    let id;
+    do {
+      id = "hab_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    } while (state.habits.some((h) => h.id === id));
+    return id;
+  }
+
+  function showManagerStatus(msg) {
+    const el = document.getElementById("habitManagerStatus");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+
+  function renderHabitManager() {
+    const list = document.getElementById("manageHabitList");
+    if (!list) return;
+    list.innerHTML = "";
+    const ordered = state.habits.filter((h) => !h.archived).concat(state.habits.filter((h) => h.archived));
+    ordered.forEach((h) => {
+      const safeId = escapeHtml(h.id);
+      const row = document.createElement("form");
+      row.className = `manage-habit-row${h.archived ? " is-archived" : ""}`;
+      row.dataset.id = h.id;
+      row.innerHTML = `
+        <input class="field-input" data-role="edit-name" type="text" maxlength="40" value="${escapeHtml(h.name)}" aria-label="Habit name" required>
+        <input class="field-input field-input-num mono" data-role="edit-target" type="number" min="0" max="600" value="${h.targetMinutes || 0}" aria-label="Target minutes">
+        <div class="manage-habit-actions">
+          <button class="time-chip" type="submit">Save</button>
+          <button class="time-chip" type="button" data-action="toggle-archive" data-id="${safeId}">${h.archived ? "Restore" : "Archive"}</button>
+        </div>
+      `;
+      list.appendChild(row);
+    });
   }
 
   function ensureDayLog(iso) {
@@ -425,7 +467,13 @@
     const log = state.logs[selectedDate] || { minutesByHabit: {}, completedHabitIds: [] };
     list.innerHTML = "";
 
-    getActiveHabits().forEach((habit) => {
+    const active = getActiveHabits();
+    if (active.length === 0) {
+      list.innerHTML = `<p class="empty-state">No active habits. Open Manage above to add or restore one.</p>`;
+      return;
+    }
+
+    active.forEach((habit) => {
       const mins = (log.minutesByHabit && log.minutesByHabit[habit.id]) || 0;
       const isDone = Array.isArray(log.completedHabitIds) && log.completedHabitIds.includes(habit.id);
 
@@ -513,6 +561,7 @@
       state.settings.weekStart === "Monday" ? "Mon–Sun" : "Sun–Sat";
     renderYearSelect();
     renderHabitFilter();
+    renderHabitManager();
     renderKPIs();
     renderHeatmap();
     renderLogger();
@@ -864,6 +913,84 @@
     menuToggleBtn.addEventListener("click", () => {
       const open = topbarControls.classList.toggle("is-open");
       menuToggleBtn.setAttribute("aria-expanded", String(open));
+    });
+  }
+
+  const manageHabitsBtn = document.getElementById("manageHabitsBtn");
+  const habitManagerEl = document.getElementById("habitManager");
+  if (manageHabitsBtn && habitManagerEl) {
+    manageHabitsBtn.addEventListener("click", () => {
+      const nextHidden = !habitManagerEl.hidden;
+      habitManagerEl.hidden = nextHidden;
+      manageHabitsBtn.setAttribute("aria-expanded", String(!nextHidden));
+      if (nextHidden) showManagerStatus("");
+    });
+  }
+
+  const addHabitForm = document.getElementById("addHabitForm");
+  if (addHabitForm) {
+    addHabitForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById("newHabitName");
+      const targetInput = document.getElementById("newHabitTarget");
+      const name = nameInput ? nameInput.value.trim() : "";
+      if (!name) return;
+      if (getActiveHabits().length >= MAX_ACTIVE_HABITS) {
+        showManagerStatus("Max 10 active habits reached");
+        return;
+      }
+      const rawTarget = Number(targetInput ? targetInput.value : 0);
+      const targetMinutes = Number.isFinite(rawTarget) && rawTarget > 0 ? Math.min(600, Math.round(rawTarget)) : 0;
+      state.habits.push({
+        id: generateHabitId(),
+        name,
+        targetMinutes,
+        archived: false
+      });
+      if (nameInput) nameInput.value = "";
+      if (targetInput) targetInput.value = "";
+      saveState();
+      renderAll();
+      showManagerStatus("Habit added");
+    });
+  }
+
+  const manageHabitListEl = document.getElementById("manageHabitList");
+  if (manageHabitListEl) {
+    manageHabitListEl.addEventListener("submit", (e) => {
+      const form = e.target.closest(".manage-habit-row");
+      if (!form) return;
+      e.preventDefault();
+      const habit = state.habits.find((h) => h.id === form.dataset.id);
+      if (!habit) return;
+      const nameEl = form.querySelector('[data-role="edit-name"]');
+      const targetEl = form.querySelector('[data-role="edit-target"]');
+      const nextName = nameEl ? nameEl.value.trim() : "";
+      if (!nextName) return;
+      const rawTarget = Number(targetEl ? targetEl.value : 0);
+      habit.name = nextName;
+      habit.targetMinutes = Number.isFinite(rawTarget) && rawTarget > 0 ? Math.min(600, Math.round(rawTarget)) : 0;
+      saveState();
+      renderAll();
+      showManagerStatus("Habit updated");
+    });
+
+    manageHabitListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest('button[data-action="toggle-archive"]');
+      if (!btn) return;
+      const habit = state.habits.find((h) => h.id === btn.dataset.id);
+      if (!habit) return;
+      if (habit.archived && getActiveHabits().length >= MAX_ACTIVE_HABITS) {
+        showManagerStatus("Max 10 active habits reached");
+        return;
+      }
+      habit.archived = !habit.archived;
+      if (habit.archived && activeHabitFilter === habit.id) {
+        activeHabitFilter = "all";
+      }
+      saveState();
+      renderAll();
+      showManagerStatus(habit.archived ? "Habit archived" : "Habit restored");
     });
   }
 

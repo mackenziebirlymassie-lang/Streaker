@@ -162,7 +162,20 @@
             <h2 class="panel-title">Daily <em class="serif-accent">logger</em></h2>
             <p class="panel-subtitle">Logging for <span id="loggerDateLabel" class="mono">Today</span></p>
           </div>
-          <button id="jumpTodayBtn" class="pill-btn pill-btn-sm" type="button">Today</button>
+          <div class="panel-header-actions">
+            <button id="manageHabitsBtn" class="pill-btn pill-btn-sm" type="button" aria-expanded="false" aria-controls="habitManager">Manage</button>
+            <button id="jumpTodayBtn" class="pill-btn pill-btn-sm" type="button">Today</button>
+          </div>
+        </div>
+
+        <div id="habitManager" class="habit-manager" hidden>
+          <form id="addHabitForm" class="add-habit-form">
+            <input id="newHabitName" class="field-input" type="text" maxlength="40" placeholder="New habit name..." aria-label="New habit name" required>
+            <input id="newHabitTarget" class="field-input field-input-num mono" type="number" min="0" max="600" placeholder="Min (0)" aria-label="Target daily minutes">
+            <button class="pill-btn pill-btn-ice pill-btn-sm" type="submit">Add</button>
+          </form>
+          <p id="habitManagerStatus" class="manager-status" role="status" hidden></p>
+          <div id="manageHabitList" class="manage-habit-list"></div>
         </div>
 
         <div id="habitList" class="habit-list">

@@ -230,6 +230,7 @@ label.pill-btn {
 .habit-toggle-btn:focus-visible,
 .time-chip:focus-visible,
 .custom-min-input:focus-visible,
+.field-input:focus-visible,
 .notes-textarea:focus-visible,
 .heatmap-cell:focus-visible,
 .update-close:focus-visible {
@@ -805,6 +806,94 @@ label.pill-btn {
   color: var(--ink-muted);
 }
 
+/* Inline Habit Manager */
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.habit-manager {
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 0;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add-habit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-input {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 38px;
+  border-radius: var(--radius-tile);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-obsidian);
+  color: var(--ink-primary);
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+
+.field-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.field-input-num {
+  flex: 0 0 88px;
+  width: 88px;
+}
+
+.manager-status {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-ice);
+}
+
+.manage-habit-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.manage-habit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.manage-habit-row:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.manage-habit-row.is-archived {
+  opacity: 0.65;
+}
+
+.manage-habit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.empty-state {
+  margin: 12px 0 4px;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
 /* Tooltip */
 .heatmap-tooltip {
   position: fixed;
@@ -864,7 +953,8 @@ label.pill-btn {
   .pill-select,
   .icon-btn,
   .habit-toggle-btn,
-  .time-chip {
+  .time-chip,
+  .field-input {
     min-height: 44px;
   }
   .kpi-strip-panel {
@@ -904,6 +994,11 @@ label.pill-btn {
   .kpi-metric,
   .kpi-value-row,
   .panel-header,
+  .panel-header-actions,
+  .habit-manager,
+  .add-habit-form,
+  .manage-habit-row,
+  .manage-habit-actions,
   .heatmap-toolbar,
   .heatmap-filters,
   .heatmap-legend,
@@ -926,18 +1021,23 @@ label.pill-btn {
   .app-shell > * + * { margin-top: 18px; }
   .kpi-featured > * + *,
   .kpi-metric > * + *,
-  .habit-item > * + * { margin-top: 12px; }
+  .habit-item > * + *,
+  .habit-manager > * + * { margin-top: 12px; }
   .habit-info > * + * { margin-top: 2px; }
   .inspector-stat > * + * { margin-top: 4px; }
   .notes-block > * + * { margin-top: 8px; }
 
   .topbar-right > * + *,
   .topbar-controls > * + *,
+  .panel-header-actions > * + *,
+  .add-habit-form > * + *,
+  .manage-habit-row > * + *,
   .heatmap-filters > * + *,
   .heatmap-toolbar > * + * { margin-left: 8px; }
   .pill-btn > * + *,
   .kpi-value-row > * + *,
   .update-actions > * + *,
+  .manage-habit-actions > * + *,
   .custom-min-form > * + * { margin-left: 6px; }
   .habit-lead > * + *,
   .habit-top > * + *,
