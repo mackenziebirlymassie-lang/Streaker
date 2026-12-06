@@ -80,8 +80,18 @@
           <span>Import</span>
           <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
         </label>
+
+        <button id="appVersionPill" class="pill-btn mono" type="button" title="Check for app updates" hidden>v1.0</button>
       </div>
     </header>
+
+    <div id="updateBanner" class="update-banner" role="status" hidden>
+      <span id="updateMsg" class="update-msg">Update available</span>
+      <div class="update-actions">
+        <button id="updateActionBtn" class="pill-btn pill-btn-dark pill-btn-sm" type="button">Install</button>
+        <button id="updateDismissBtn" class="update-close" type="button" aria-label="Dismiss update notification">&times;</button>
+      </div>
+    </div>
 
     <!-- KPI Strip -->
     <section class="kpi-strip" aria-label="Streak and focus summary">

@@ -36,6 +36,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -625,6 +629,48 @@ label.pill-btn {
   white-space: nowrap;
 }
 
+/* In-App Update Banner */
+.update-banner {
+  background: var(--accent-gold);
+  color: var(--ink-primary);
+  border: 1px solid rgba(31, 31, 30, 0.14);
+  border-radius: 18px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+.update-msg {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.update-close {
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 @media (max-width: 960px) {
   .kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -671,7 +717,9 @@ label.pill-btn {
   .inspector-stat,
   .rest-day-row,
   .notes-block,
-  .notes-footer {
+  .notes-footer,
+  .update-banner,
+  .update-actions {
     gap: 0 !important;
   }
 
@@ -723,11 +771,13 @@ label.pill-btn {
   .pill-btn > * + *,
   .kpi-meta > * + *,
   .kpi-value-row > * + *,
-  .habit-toggle-btn > * + * {
+  .habit-toggle-btn > * + *,
+  .update-actions > * + * {
     margin-left: 6px;
   }
 
-  .card-header > * + * {
+  .card-header > * + *,
+  .update-banner > * + * {
     margin-left: 12px;
   }
 

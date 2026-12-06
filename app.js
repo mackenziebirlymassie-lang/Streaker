@@ -561,8 +561,101 @@
     e.target.value = "";
   });
 
+  function initAndroidUpdater() {
+    const bridge = window.AndroidUpdater;
+    if (!bridge) return;
+
+    const verPill = document.getElementById("appVersionPill");
+    const updBanner = document.getElementById("updateBanner");
+    const updMsg = document.getElementById("updateMsg");
+    const updBtn = document.getElementById("updateActionBtn");
+    const updClose = document.getElementById("updateDismissBtn");
+
+    let pendingUrl = "";
+    let needsPerm = false;
+    let awaitingInstallRetry = false;
+    const curVer = typeof bridge.getAppVersion === "function" ? bridge.getAppVersion() : "1.0.0";
+
+    verPill.textContent = "v" + curVer;
+    verPill.hidden = false;
+
+    window.__onUpdateStatus = function (d) {
+      if (!d) return;
+      if (d.state === "available") {
+        pendingUrl = d.url || "";
+        needsPerm = false;
+        awaitingInstallRetry = false;
+        updMsg.textContent = "Update v" + d.latest + " ready";
+        updBtn.textContent = "Install";
+        updBtn.disabled = false;
+        updBanner.hidden = false;
+        verPill.textContent = "v" + curVer;
+      } else if (d.state === "downloading") {
+        updMsg.textContent = "Downloading " + (d.progress || 0) + "%";
+        updBtn.disabled = true;
+      } else if (d.state === "ready") {
+        updMsg.textContent = "Opening installer...";
+        updBtn.disabled = false;
+      } else if (d.state === "permission") {
+        needsPerm = true;
+        awaitingInstallRetry = true;
+        updMsg.textContent = "Allow app installs, then tap Retry";
+        updBtn.textContent = "Settings";
+        updBtn.disabled = false;
+        updBanner.hidden = false;
+      } else if (d.state === "uptodate") {
+        verPill.textContent = !d.silent ? "Latest" : "v" + curVer;
+        if (!d.silent) {
+          window.setTimeout(function () {
+            verPill.textContent = "v" + curVer;
+          }, 2000);
+        }
+      } else if (d.state === "error") {
+        verPill.textContent = "v" + curVer;
+        updMsg.textContent = d.message || "Update check failed";
+        updBtn.textContent = pendingUrl ? "Retry" : "Check Again";
+        updBtn.disabled = false;
+        updBanner.hidden = false;
+      }
+    };
+
+    verPill.addEventListener("click", function () {
+      verPill.textContent = "...";
+      bridge.checkForUpdate(false);
+    });
+
+    updBtn.addEventListener("click", function () {
+      if (needsPerm) {
+        bridge.openInstallSettings();
+        needsPerm = false;
+        updBtn.textContent = "Retry";
+      } else if (updBtn.textContent === "Retry") {
+        if (awaitingInstallRetry) {
+          awaitingInstallRetry = false;
+          bridge.retryInstall();
+        } else if (pendingUrl) {
+          bridge.downloadAndInstall(pendingUrl);
+        }
+      } else if (updBtn.textContent === "Check Again") {
+        updBtn.disabled = true;
+        bridge.checkForUpdate(false);
+      } else if (pendingUrl) {
+        bridge.downloadAndInstall(pendingUrl);
+      }
+    });
+
+    updClose.addEventListener("click", function () {
+      updBanner.hidden = true;
+    });
+
+    window.setTimeout(function () {
+      bridge.checkForUpdate(true);
+    }, 1500);
+  }
+
   // Initial Render
   renderAll();
+  initAndroidUpdater();
   const heatmapScroll = document.querySelector(".heatmap-scroll");
   if (heatmapScroll) {
     heatmapScroll.scrollLeft = heatmapScroll.scrollWidth;
