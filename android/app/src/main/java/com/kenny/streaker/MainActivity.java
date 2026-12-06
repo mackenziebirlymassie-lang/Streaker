@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         configureSystemBars();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#FAF9F6"));
+        webView.setBackgroundColor(Color.parseColor("#0B0C0E"));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -115,21 +115,21 @@ public class MainActivity extends Activity {
     private void configureSystemBars() {
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(Color.parseColor("#FAF9F6"));
-        window.setNavigationBarColor(Color.parseColor("#F2E8C6"));
+        window.setStatusBarColor(Color.parseColor("#0B0C0E"));
+        window.setNavigationBarColor(Color.parseColor("#0B0C0E"));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(mask, mask);
+                controller.setSystemBarsAppearance(0, mask);
             }
         } else {
             View decorView = window.getDecorView();
-            int flags = decorView.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            int flags = decorView.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             decorView.setSystemUiVisibility(flags);
         }

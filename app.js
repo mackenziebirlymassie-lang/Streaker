@@ -1,6 +1,6 @@
 (() => {
   const STORAGE_KEY = "streaker_v1_state";
-  const LEVEL_COLORS = ["#efece4", "#fbe9a6", "#fad355", "#e59f24", "#242423"];
+  const LEVEL_COLORS = ["#1b1f25", "#1e3e52", "#2e6f95", "#78cbeb", "#d4f1ff"];
   const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function pad2(n) {
@@ -27,7 +27,7 @@
 
     return {
       settings: {
-        theme: "warm-daylight",
+        theme: "obsidian-ice",
         weekStart: "Monday",
         dailyMinuteGoal: 120,
         restDays: [0]
@@ -429,17 +429,24 @@
       const mins = (log.minutesByHabit && log.minutesByHabit[habit.id]) || 0;
       const isDone = Array.isArray(log.completedHabitIds) && log.completedHabitIds.includes(habit.id);
 
+      const iconSvg = isDone
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.3 7.8l-5 5a1 1 0 0 1-1.4 0l-2.2-2.2a1 1 0 1 1 1.4-1.4l1.5 1.5 4.3-4.3a1 1 0 0 1 1.4 1.4z"></path></svg>`
+        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>`;
+
       const safeId = escapeHtml(habit.id);
       const item = document.createElement("div");
       item.className = `habit-item${isDone ? " is-done" : ""}`;
       item.innerHTML = `
         <div class="habit-top">
-          <div class="habit-info">
-            <span class="habit-name">${escapeHtml(habit.name)}</span>
-            <span class="habit-meta mono">${mins}m logged${habit.targetMinutes ? ` / ${habit.targetMinutes}m target` : ""}</span>
+          <div class="habit-lead">
+            <div class="habit-icon-tile">${iconSvg}</div>
+            <div class="habit-info">
+              <span class="habit-name">${escapeHtml(habit.name)}</span>
+              <span class="habit-meta mono">${mins}m logged${habit.targetMinutes ? ` / ${habit.targetMinutes}m target` : ""}</span>
+            </div>
           </div>
           <button class="habit-toggle-btn" type="button" data-action="toggle" data-id="${safeId}">
-            ${isDone ? "Completed" : "Mark Done"}
+            ${isDone ? "Done" : "Mark Done"}
           </button>
         </div>
         <div class="habit-actions">
@@ -480,7 +487,11 @@
   function renderInspector() {
     const metrics = getDayMetrics(selectedDate, "all");
     document.getElementById("inspectorDateTitle").textContent = selectedDate;
-    document.getElementById("inspectorLevelBadge").textContent = `Level ${metrics.level}`;
+    const badgeEl = document.getElementById("inspectorLevelBadge");
+    badgeEl.textContent = `Level ${metrics.level}`;
+    if (badgeEl.classList) {
+      badgeEl.classList.toggle("is-high", metrics.level >= 3);
+    }
     document.getElementById("inspectorMinutes").textContent = `${metrics.totalMinutes}m`;
     document.getElementById("inspectorHabitsDone").textContent = `${metrics.completedCount} / ${metrics.totalHabits}`;
     document.getElementById("dayNoteInput").value = metrics.note;
@@ -845,6 +856,15 @@
     window.setTimeout(function () {
       bridge.checkForUpdate(true);
     }, 1500);
+  }
+
+  const menuToggleBtn = document.getElementById("menuToggleBtn");
+  const topbarControls = document.getElementById("topbarControls");
+  if (menuToggleBtn && topbarControls) {
+    menuToggleBtn.addEventListener("click", () => {
+      const open = topbarControls.classList.toggle("is-open");
+      menuToggleBtn.setAttribute("aria-expanded", String(open));
+    });
   }
 
   // Initial Render
