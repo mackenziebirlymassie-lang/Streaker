@@ -153,6 +153,8 @@
   let selectedDate = toLocalISODate(new Date());
   let activeTimeframe = "rolling";
   let activeHabitFilter = "all";
+  let noteSaveTimer = null;
+  let lastInspectorDate = null;
 
   function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -351,6 +353,32 @@
     document.getElementById("kpiActiveDays").textContent = kpis.activeDays;
   }
 
+  function renderYearSelect() {
+    const select = document.getElementById("yearSelect");
+    const currentYear = new Date().getFullYear();
+    const yearSet = Object.create(null);
+    yearSet[String(currentYear)] = true;
+    yearSet[String(currentYear - 1)] = true;
+
+    Object.keys(state.logs).forEach((iso) => {
+      if (/^\d{4}-/.test(iso)) yearSet[iso.slice(0, 4)] = true;
+    });
+
+    const years = Object.keys(yearSet).sort((a, b) => Number(b) - Number(a));
+    select.innerHTML = `<option value="rolling">Rolling 365</option>`;
+    years.forEach((yr) => {
+      const opt = document.createElement("option");
+      opt.value = yr;
+      opt.textContent = yr;
+      select.appendChild(opt);
+    });
+
+    if (activeTimeframe !== "rolling" && !yearSet[activeTimeframe]) {
+      activeTimeframe = "rolling";
+    }
+    select.value = activeTimeframe;
+  }
+
   function renderHabitFilter() {
     const select = document.getElementById("habitFilter");
     const prev = activeHabitFilter;
@@ -406,6 +434,7 @@
           <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="15">+15m</button>
           <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="30">+30m</button>
           <button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="60">+60m</button>
+          ${mins > 0 ? `<button class="time-chip" type="button" data-action="add-min" data-id="${safeId}" data-min="-15">-15m</button><button class="time-chip" type="button" data-action="clear-min" data-id="${safeId}">Clear</button>` : ""}
           <form class="custom-min-form" data-id="${safeId}">
             <input class="custom-min-input" type="number" min="1" max="600" placeholder="min" aria-label="Custom minutes for ${escapeHtml(habit.name)}">
             <button class="time-chip" type="submit">Add</button>
@@ -416,6 +445,26 @@
     });
   }
 
+  function commitNote(statusText) {
+    const input = document.getElementById("dayNoteInput");
+    const val = input.value.trim();
+    if (!state.logs[selectedDate] && !val) {
+      document.getElementById("noteSavedStatus").textContent = statusText;
+      return;
+    }
+    ensureDayLog(selectedDate).note = val;
+    saveState();
+    document.getElementById("noteSavedStatus").textContent = statusText;
+  }
+
+  function flushPendingNote() {
+    if (noteSaveTimer) {
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = null;
+      commitNote("Auto-saved");
+    }
+  }
+
   function renderInspector() {
     const metrics = getDayMetrics(selectedDate, "all");
     document.getElementById("inspectorDateTitle").textContent = selectedDate;
@@ -424,6 +473,11 @@
     document.getElementById("inspectorHabitsDone").textContent = `${metrics.completedCount} / ${metrics.totalHabits}`;
     document.getElementById("dayNoteInput").value = metrics.note;
 
+    if (lastInspectorDate !== selectedDate) {
+      document.getElementById("noteSavedStatus").textContent = metrics.note ? "Saved locally" : "Auto-saves locally";
+      lastInspectorDate = selectedDate;
+    }
+
     const restEnabled = Array.isArray(state.settings.restDays) && state.settings.restDays.includes(0);
     const restBtn = document.getElementById("restDayToggleBtn");
     restBtn.textContent = restEnabled ? "Enabled" : "Disabled";
@@ -431,8 +485,10 @@
   }
 
   function renderAll() {
+    flushPendingNote();
     document.getElementById("weekStartLabel").textContent =
       state.settings.weekStart === "Monday" ? "Mon–Sun" : "Sun–Sat";
+    renderYearSelect();
     renderHabitFilter();
     renderKPIs();
     renderHeatmap();
@@ -468,6 +524,7 @@
   });
 
   document.getElementById("jumpTodayBtn").addEventListener("click", () => {
+    flushPendingNote();
     selectedDate = toLocalISODate(new Date());
     renderAll();
   });
@@ -480,16 +537,31 @@
     renderAll();
   });
 
+  document.getElementById("dayNoteInput").addEventListener("input", () => {
+    if (noteSaveTimer) clearTimeout(noteSaveTimer);
+    document.getElementById("noteSavedStatus").textContent = "Saving...";
+    noteSaveTimer = setTimeout(() => {
+      noteSaveTimer = null;
+      commitNote("Auto-saved");
+    }, 400);
+  });
+
+  document.getElementById("dayNoteInput").addEventListener("blur", () => {
+    flushPendingNote();
+  });
+
   document.getElementById("saveNoteBtn").addEventListener("click", () => {
-    const log = ensureDayLog(selectedDate);
-    log.note = document.getElementById("dayNoteInput").value.trim();
-    saveState();
-    document.getElementById("noteSavedStatus").textContent = "Saved just now";
+    if (noteSaveTimer) {
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = null;
+    }
+    commitNote("Saved just now");
   });
 
   document.getElementById("habitList").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-action]");
     if (!btn) return;
+    flushPendingNote();
     const action = btn.dataset.action;
     const habitId = btn.dataset.id;
     const log = ensureDayLog(selectedDate);
@@ -505,7 +577,16 @@
       renderAll();
     } else if (action === "add-min") {
       const mins = Number(btn.dataset.min) || 0;
-      log.minutesByHabit[habitId] = (log.minutesByHabit[habitId] || 0) + mins;
+      const next = Math.max(0, (log.minutesByHabit[habitId] || 0) + mins);
+      if (next === 0) {
+        delete log.minutesByHabit[habitId];
+      } else {
+        log.minutesByHabit[habitId] = next;
+      }
+      saveState();
+      renderAll();
+    } else if (action === "clear-min") {
+      delete log.minutesByHabit[habitId];
       saveState();
       renderAll();
     }
@@ -556,6 +637,7 @@
   svgEl.addEventListener("click", (e) => {
     const cell = e.target.closest(".heatmap-cell");
     if (!cell) return;
+    flushPendingNote();
     selectedDate = cell.dataset.date;
     renderAll();
   });
@@ -682,6 +764,8 @@
             verPill.textContent = "v" + curVer;
           }, 2000);
         }
+      } else if (d.state === "busy") {
+        verPill.textContent = "v" + curVer;
       } else if (d.state === "error") {
         verPill.textContent = "v" + curVer;
         updMsg.textContent = d.message || "Update check failed";

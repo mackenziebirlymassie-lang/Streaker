@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void installApkFile(File apkFile) {
+    private void installApkFile(final File apkFile) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!getPackageManager().canRequestPackageInstalls()) {
                 try {
@@ -203,11 +203,25 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        Uri contentUri = Uri.parse("content://" + getPackageName() + ApkFileProvider.AUTHORITY_SUFFIX + "/update.apk");
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(contentUri, "application/vnd.android.package-archive");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Uri contentUri = Uri.parse("content://" + getPackageName() + ApkFileProvider.AUTHORITY_SUFFIX + "/update.apk");
+                    Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        JSONObject err = new JSONObject();
+                        err.put("state", "error");
+                        err.put("message", "Unable to open installer");
+                        emitUpdateEvent(err);
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
     }
 
     public class UpdaterBridge {
@@ -219,7 +233,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkForUpdate(final boolean silent) {
-            if (isUpdating) return;
+            if (isUpdating) {
+                if (!silent) {
+                    try {
+                        JSONObject busy = new JSONObject();
+                        busy.put("state", "busy");
+                        emitUpdateEvent(busy);
+                    } catch (Exception ignored) {}
+                }
+                return;
+            }
             isUpdating = true;
             new Thread(new Runnable() {
                 @Override
@@ -311,6 +334,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     HttpURLConnection conn = null;
+                    File tmpFile = new File(getCacheDir(), "update.apk.tmp");
                     try {
                         String currentUrl = apkUrl;
                         int code = 0;
@@ -338,39 +362,36 @@ public class MainActivity extends Activity {
                         }
 
                         int total = conn.getContentLength();
-                        File tmpFile = new File(getCacheDir(), "update.apk.tmp");
                         File outFile = new File(getCacheDir(), "update.apk");
-                        InputStream in = conn.getInputStream();
-                        FileOutputStream fos = new FileOutputStream(tmpFile);
                         byte[] buf = new byte[8192];
                         int read;
                         long downloaded = 0;
                         int lastPct = -1;
                         boolean validHeader = false;
 
-                        while ((read = in.read(buf)) != -1) {
-                            if (downloaded == 0 && read >= 2) {
-                                validHeader = (buf[0] == 0x50 && buf[1] == 0x4B);
-                            }
-                            fos.write(buf, 0, read);
-                            downloaded += read;
-                            if (total > 0) {
-                                int pct = (int) ((downloaded * 100L) / total);
-                                if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
-                                    lastPct = pct;
-                                    JSONObject p = new JSONObject();
-                                    p.put("state", "downloading");
-                                    p.put("progress", pct);
-                                    emitUpdateEvent(p);
+                        try (InputStream in = conn.getInputStream();
+                             FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                            while ((read = in.read(buf)) != -1) {
+                                if (downloaded == 0 && read >= 2) {
+                                    validHeader = (buf[0] == 0x50 && buf[1] == 0x4B);
+                                }
+                                fos.write(buf, 0, read);
+                                downloaded += read;
+                                if (total > 0) {
+                                    int pct = (int) ((downloaded * 100L) / total);
+                                    if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                        lastPct = pct;
+                                        JSONObject p = new JSONObject();
+                                        p.put("state", "downloading");
+                                        p.put("progress", pct);
+                                        emitUpdateEvent(p);
+                                    }
                                 }
                             }
+                            fos.flush();
                         }
-                        fos.flush();
-                        fos.close();
-                        in.close();
 
                         if (!validHeader || downloaded < 1024) {
-                            tmpFile.delete();
                             throw new Exception("Invalid APK file");
                         }
                         if (outFile.exists()) outFile.delete();
@@ -390,6 +411,7 @@ public class MainActivity extends Activity {
                             emitUpdateEvent(err);
                         } catch (Exception ignored) {}
                     } finally {
+                        if (tmpFile.exists()) tmpFile.delete();
                         if (conn != null) conn.disconnect();
                         isUpdating = false;
                     }

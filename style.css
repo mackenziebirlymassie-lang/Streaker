@@ -789,3 +789,45 @@ label.pill-btn {
     margin-left: 4px;
   }
 }
+
+/* CSS Grid fallback for Android 7.0 (Chromium 51-56) */
+@supports not (display: grid) {
+  .kpi-strip,
+  .workspace-grid,
+  .inspector-stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: -7px;
+    margin-right: -7px;
+  }
+
+  .kpi-strip > .kpi-card {
+    width: calc(25% - 14px);
+    margin: 0 7px 14px;
+  }
+
+  .workspace-grid > .logger-card {
+    width: calc(59% - 14px);
+    margin: 0 7px 14px;
+  }
+
+  .workspace-grid > .inspector-card {
+    width: calc(41% - 14px);
+    margin: 0 7px 14px;
+  }
+
+  .inspector-stats > .inspector-stat {
+    width: calc(50% - 14px);
+    margin: 0 7px 10px;
+  }
+
+  @media (max-width: 960px) {
+    .kpi-strip > .kpi-card {
+      width: calc(50% - 14px);
+    }
+    .workspace-grid > .logger-card,
+    .workspace-grid > .inspector-card {
+      width: calc(100% - 14px);
+    }
+  }
+}
